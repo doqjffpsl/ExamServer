@@ -1,0 +1,7 @@
+students.csv
+config.json
+questions.json
+data/
+images/
+results*
+*.zip

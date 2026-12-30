@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>관리자 화면</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1d2129; --sub:#6b7280; --line:#e3e5e8;
+          --main:#2f6fed; --good:#16a34a; --bad:#dc2626; --warn:#d97706; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+         font-family:-apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  .wrap { max-width:1200px; margin:0 auto; padding:20px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  .sub { color:var(--sub); font-size:13px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 14px; }
+  button.primary { background:var(--main); color:#fff; border-color:var(--main); font-weight:600; }
+  button.small { padding:4px 10px; font-size:13px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin:18px 0; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .stat .k { color:var(--sub); font-size:13px; }
+  .stat .v { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .stat .v small { font-size:15px; color:var(--sub); font-weight:600; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .grid2 { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:16px; }
+  @media (max-width:900px) { .grid2 { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { white-space:nowrap; font-size:13px; color:var(--sub); font-weight:600; position:sticky; top:0; background:#fff; }
+  .scroll { max-height:620px; overflow:auto; }
+  .bar { height:8px; border-radius:4px; background:#eef0f3; overflow:hidden; margin-top:5px; }
+  .bar i { display:block; height:100%; background:var(--bad); }
+  .qtext { max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .qrow { cursor:pointer; }
+  .qrow:hover { background:#fafbfc; }
+  .names { font-size:13px; color:var(--sub); padding:4px 8px 10px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:#c7cbd1; }
+  .dot.on { background:var(--good); box-shadow:0 0 0 3px #dcfce7; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:99px; background:#fde8e8; color:var(--bad); font-size:12px; margin:1px 2px 1px 0; }
+  .done { color:var(--good); font-weight:600; }
+  .not { color:var(--warn); }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .chip { border-radius:99px; padding:5px 12px; font-size:13px; }
+  .chip.on { background:var(--text); color:#fff; border-color:var(--text); }
+  input[type=search], input[type=password] { padding:8px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .login { max-width:360px; margin:80px auto; }
+  .login input { width:100%; margin:10px 0; }
+  .err { color:var(--bad); font-size:14px; min-height:20px; }
+  .hidden { display:none !important; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; font-weight:600; }
+  .badge.open { background:#dcfce7; color:var(--good); }
+  .badge.closed { background:#fde8e8; color:var(--bad); }
+  #print-area { display:none; }
+  @media print {
+    body { background:#fff; }
+    .wrap, #login { display:none !important; }
+    #print-area { display:block; }
+    .slip-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:0; }
+    .slip { border:1px dashed #999; padding:12px; font-size:13px; break-inside:avoid; }
+    .slip b { font-size:20px; letter-spacing:2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="login hidden" id="login">
+  <div class="panel">
+    <h2>관리자 로그인</h2>
+    <form id="login-form">
+      <input type="password" id="pw" placeholder="관리자 비밀번호" autofocus>
+      <button class="primary" style="width:100%">들어가기</button>
+      <div class="err" id="login-err"></div>
+    </form>
+  </div>
+</div>
+
+<div class="wrap hidden" id="main">
+  <header>
+    <div>
+      <h1 id="title">관리자 화면</h1>
+      <div class="sub"><span id="state"></span> · <span id="updated"></span> 기준 (5초마다 자동 갱신)</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button onclick="printCodes()">개인 코드 인쇄</button>
+      <button class="primary" onclick="downloadCsv()">결과 엑셀(CSV) 내려받기</button>
+    </div>
+  </header>
+
+  <div class="cards">
+    <div class="stat"><div class="k">지금 접속 중</div><div class="v" id="c-online">-</div></div>
+    <div class="stat"><div class="k">제출 완료</div><div class="v" id="c-sub">-</div></div>
+    <div class="stat"><div class="k">미제출</div><div class="v" id="c-not">-</div></div>
+    <div class="stat"><div class="k">평균 점수</div><div class="v" id="c-avg">-</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>문항별 오답</h2>
+      <div class="tools">
+        <button class="chip small on" data-qsort="no">문제 순</button>
+        <button class="chip small" data-qsort="wrong">오답 많은 순</button>
+      </div>
+      <div class="sub" style="margin-bottom:6px">행을 누르면 문제 이미지와 틀린 학생 명단이 보입니다.</div>
+      <div class="scroll"><table>
+        <thead><tr><th>번호</th><th>문제</th><th style="width:140px">오답률</th></tr></thead>
+        <tbody id="q-body"></tbody>
+      </table></div>
+    </div>
+
+    <div class="panel">
+      <h2>학생별 현황</h2>
+      <div class="tools">
+        <button class="chip small on" data-filter="all">전체</button>
+        <button class="chip small" data-filter="online">접속 중</button>
+        <button class="chip small" data-filter="done">제출</button>
+        <button class="chip small" data-filter="not">미제출</button>
+        <input type="search" id="search" placeholder="번호·이름 검색" style="margin-left:auto">
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>번호</th><th>이름</th><th>접속</th><th>제출</th><th>점수</th><th>틀린 문항</th><th></th></tr></thead>
+        <tbody id="s-body"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<div id="print-area"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const ss = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+};
+let pw = ss.get('admin_pw') || '';
+let data = null, filter = 'all', qsort = 'no', openQ = new Set(), timer = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+async function api(path, body) {
+  const opt = { method: body ? 'POST' : 'GET', headers: { 'X-Admin-Password': pw } };
+  if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  if (r.status === 401) { showLogin('비밀번호가 맞지 않습니다.'); throw new Error('auth'); }
+  if (!r.ok) throw new Error('서버 오류');
+  return r;
+}
+
+function showLogin(msg) {
+  clearInterval(timer);
+  $('#main').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+  $('#login-err').textContent = msg || '';
+}
+
+$('#login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  pw = $('#pw').value;
+  try { await refresh(); ss.set('admin_pw', pw); start(); } catch (err) {}
+});
+
+function start() {
+  $('#login').classList.add('hidden');
+  $('#main').classList.remove('hidden');
+  clearInterval(timer);
+  timer = setInterval(() => refresh().catch(() => {}), 5000);
+}
+
+async function refresh() {
+  try {
+    data = await (await api('/api/status')).json();
+  } catch (e) {
+    if (e.message !== 'auth') $('#updated').textContent = '서버 연결 끊김 — 서버 창이 켜져 있는지 확인하세요';
+    throw e;
+  }
+  render();
+}
+
+function render() {
+  const d = data;
+  $('#title').textContent = d.title;
+  document.title = '관리자 · ' + d.title;
+  $('#state').innerHTML = d.closed ? '<span class="badge closed">마감됨</span>'
+    : `<span class="badge open">진행 중</span>${d.deadline ? ' 마감 ' + esc(d.deadline) : ''}`;
+  $('#updated').textContent = d.time;
+  $('#c-online').innerHTML = `${d.online}<small> 명</small>`;
+  $('#c-sub').innerHTML = `${d.submitted}<small> / ${d.total}명</small>`;
+  $('#c-not').innerHTML = `${d.total - d.submitted}<small> 명</small>`;
+  $('#c-avg').innerHTML = d.avg === null ? '-' : `${d.avg}<small> / ${d.max_score}점</small>`;
+
+  // 문항별
+  const qs = [...d.questions];
+  if (qsort === 'wrong') qs.sort((a, b) => b.wrong - a.wrong || a.no - b.no);
+  $('#q-body').innerHTML = qs.map(q => {
+    const rate = q.answered ? Math.round(q.wrong / q.answered * 100) : 0;
+    const row = `<tr class="qrow" data-q="${esc(q.id)}">
+      <td><b>${q.no}</b></td>
+      <td><div class="qtext" title="${esc(q.text)}">${esc(q.text)}</div></td>
+      <td>${q.answered ? `${q.wrong}명 / ${q.answered}명 (${rate}%)` : '-'}<div class="bar"><i style="width:${rate}%"></i></div></td>
+    </tr>`;
+    const imgs = (q.images || []).map(n => `<a href="/img/${encodeURIComponent(n)}" target="_blank"><img src="/img/${encodeURIComponent(n)}" alt="" style="max-width:100%;max-height:260px;display:block;margin-bottom:8px;border:1px solid var(--line);border-radius:6px"></a>`).join('');
+    const names = openQ.has(q.id)
+      ? `<tr><td></td><td colspan="2" class="names">${imgs}${q.wrong_names.length ? '틀린 학생: ' + q.wrong_names.map(esc).join(', ') : '틀린 학생 없음'}</td></tr>` : '';
+    return row + names;
+  }).join('');
+
+  // 학생별
+  const kw = $('#search').value.trim();
+  const rows = d.students.filter(s =>
+    (filter === 'all' || (filter === 'online' && s.online) || (filter === 'done' && s.submitted) || (filter === 'not' && !s.submitted))
+    && (!kw || s.number.includes(kw) || s.name.includes(kw)));
+  $('#s-body').innerHTML = rows.map(s => `<tr>
+    <td>${esc(s.number)}</td>
+    <td>${esc(s.name)}${s.has_code ? '' : ' <span class="tag">코드 없음</span>'}</td>
+    <td><span class="dot ${s.online ? 'on' : ''}"></span><span class="sub">${s.online ? '접속 중' : (s.last_seen ? esc(s.last_seen) : '')}</span></td>
+    <td>${s.submitted ? `<span class="done">제출</span><div class="sub">${esc(s.submitted_at.slice(5, 16))}</div>` : '<span class="not">미제출</span>'}</td>
+    <td>${s.submitted ? `<b>${s.score}</b><span class="sub"> / ${s.max}</span>` : ''}</td>
+    <td>${s.wrong_no.map(n => `<span class="tag">${n}</span>`).join('') || (s.submitted ? '<span class="done">없음</span>' : '')}</td>
+    <td>${s.submitted ? `<button class="small" data-retake="${esc(s.number)}" data-name="${esc(s.name)}">재응시 허용</button>` : ''}</td>
+  </tr>`).join('') || '<tr><td colspan="7" class="sub">해당하는 학생이 없습니다.</td></tr>';
+}
+
+$('#q-body').addEventListener('click', e => {
+  const tr = e.target.closest('tr.qrow');
+  if (!tr) return;
+  const id = tr.dataset.q;
+  openQ.has(id) ? openQ.delete(id) : openQ.add(id);
+  render();
+});
+document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
+  filter = b.dataset.filter;
+  document.querySelectorAll('[data-filter]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+document.querySelectorAll('[data-qsort]').forEach(b => b.addEventListener('click', () => {
+  qsort = b.dataset.qsort;
+  document.querySelectorAll('[data-qsort]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+$('#search').addEventListener('input', () => data && render());
+$('#s-body').addEventListener('click', e => {
+  const b = e.target.closest('[data-retake]');
+  if (b) retake(b.dataset.retake, b.dataset.name);
+});
+
+async function retake(num, name) {
+  if (!confirm(`${num}번 ${name} 학생의 제출 기록을 지우고 다시 풀 수 있게 할까요?\n(지운 점수는 되돌릴 수 없습니다)`)) return;
+  await api('/api/allow-retake', { number: num });
+  refresh().catch(() => {});
+}
+
+async function downloadCsv() {
+  const blob = await (await api('/api/results.csv')).blob();
+  const a = document.createElement('a');
+  const t = new Date(), p = n => String(n).padStart(2, '0');
+  a.href = URL.createObjectURL(blob);
+  a.download = `결과_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function printCodes() {
+  const d = await (await api('/api/codes')).json();
+  $('#print-area').innerHTML = `<div class="slip-grid">${d.codes.map(c => `<div class="slip">
+    ${esc(d.title)}<br>${esc(c.number)}번 ${esc(c.name)}<br>개인 코드: <b>${esc(c.code || '(없음)')}</b></div>`).join('')}</div>`;
+  window.print();
+}
+
+if (pw) refresh().then(start).catch(() => showLogin());
+else showLogin();
+</script>
+</body>
+</html>
